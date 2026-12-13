@@ -1,4 +1,4 @@
-# 0.4.0-beta.3 - Minecraft 26.4 (Fabric)
+# 0.4.0-beta.4 - Minecraft 26.4 (Fabric)
 
 - Migrate all existing server feature sources into an independent Minecraft 26.4 project: player statistics, activity snapshots and trends, advancement rankings, player exclusions, pigeon and street wanderer leaderboards, shared waypoints and categories, performance analysis, QQ reporting, piglin optimization and Beta update installation.
 - Adapt commands to Minecraft 26.4's permission levels and serializable argument types.

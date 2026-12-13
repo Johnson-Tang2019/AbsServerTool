@@ -1,0 +1,43 @@
+name: Build 26.4
+
+on:
+  push:
+    branches: ["codex/26.4-migration"]
+    paths: ["26.4/**", ".github/workflows/build-26.4.yml"]
+  pull_request:
+    paths: ["26.4/**", ".github/workflows/build-26.4.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  fabric:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: "26.4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "25"
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.0"
+      - name: Build Fabric 26.4
+        run: gradle -PfabricOnly build --no-daemon
+      - name: Verify profiler crash regression
+        timeout-minutes: 10
+        run: gradle -PfabricOnly :fabric:runProfilerRegression --no-daemon
+      - name: Verify piglin barter regression without Carpet
+        timeout-minutes: 10
+        run: gradle -PfabricOnly :fabric:runPiglinRegression --no-daemon
+      - name: Verify offline social leaderboard integration
+        timeout-minutes: 10
+        run: gradle -PfabricOnly :fabric:runSocialServerRegression --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: absservertool-fabric-26.4-${{ github.sha }}
+          path: 26.4/26.4Fabric/build/libs/*.jar
+          if-no-files-found: error

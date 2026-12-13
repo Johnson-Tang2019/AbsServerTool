@@ -30,6 +30,7 @@ public final class PiglinRegressionScenario {
     private Piglin isolated;
     private ItemEntity gold;
     private int ticks;
+    private int chunkWaitTicks;
     private boolean admired;
     private boolean observedBarterLoot;
     private final java.util.Set<java.util.UUID> preexistingItems = new java.util.HashSet<>();
@@ -38,6 +39,10 @@ public final class PiglinRegressionScenario {
             var level=server.overworld(); level.setChunkForced(0,0,true); level.getChunk(0,0);
     }
     public void tick(MinecraftServer server) {
+            if (ticks == 0 && !server.overworld().areEntitiesActuallyLoadedAndTicking(new net.minecraft.world.level.ChunkPos(0, 0))) {
+                if (++chunkWaitTicks > 2400) throw new AssertionError("Fixture chunk never became ready for entity ticking");
+                return;
+            }
             ticks++;
             if (ticks==20) {
             command(server,"absserver piglinOptimization false");
