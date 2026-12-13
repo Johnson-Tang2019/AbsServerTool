@@ -1,0 +1,78 @@
+plugins {
+    id 'base'
+    id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
+}
+
+tasks.named('wrapper', Wrapper) {
+    gradleVersion = '9.8.0'
+    distributionType = Wrapper.DistributionType.ALL
+    distributionSha256Sum = '46ac66d47f30f3dacfdf306e0b714a91a34fb94a22ba0a744b280933f47bc0cf'
+}
+
+subprojects {
+    apply plugin: 'java-library'
+    group = rootProject.maven_group
+    version = "${rootProject.mod_version}+${rootProject.minecraft_version}"
+    base.archivesName = "absservertool-${project.name}"
+    repositories {
+        mavenCentral()
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+    sourceSets.main.java.srcDir rootProject.file('src/main/java')
+    sourceSets.main.resources.srcDir rootProject.file('src/main/resources')
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(25)
+        withSourcesJar()
+    }
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+    tasks.withType(ProcessResources).configureEach { filteringCharset = 'UTF-8' }
+}
+
+tasks.named('build') { dependsOn ':fabric:build'; if (findProject(':neoforge') != null) dependsOn ':neoforge:build' }
+
+subprojects {
+    sourceSets {
+        categoryVerification {
+            java.srcDir rootProject.file('src/verification/java')
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+            runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+        }
+    }
+    def verifyCategories = tasks.register('verifyWaypointCategories', JavaExec) {
+        group = 'verification'
+        dependsOn tasks.named('categoryVerificationClasses')
+        classpath = sourceSets.categoryVerification.runtimeClasspath
+        mainClass = 'abyssredemption.verification.CategoryVerification'
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+        workingDir = layout.buildDirectory.dir('category-verification').get().asFile
+        doFirst { workingDir.mkdirs() }
+    }
+    tasks.named('check') { dependsOn verifyCategories }
+    def verifyExclusions = tasks.register('verifyPlayerExclusions', JavaExec) {
+        group = 'verification'
+        dependsOn tasks.named('categoryVerificationClasses')
+        classpath = sourceSets.categoryVerification.runtimeClasspath
+        mainClass = 'abyssredemption.player.ExclusionVerification'
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    }
+    tasks.named('check') { dependsOn verifyExclusions }
+    def verifySocial = tasks.register('verifySocialLeaderboards', JavaExec) {
+        group = 'verification'
+        dependsOn tasks.named('categoryVerificationClasses')
+        classpath = sourceSets.categoryVerification.runtimeClasspath
+        mainClass = 'abyssredemption.social.SocialVerification'
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+        workingDir = layout.buildDirectory.dir('social-verification').get().asFile
+        doFirst { workingDir.mkdirs() }
+    }
+    tasks.named('check') { dependsOn verifySocial }
+    def verifyUpdates = tasks.register('verifyUpdates', JavaExec) {
+        group = 'verification'
+        dependsOn tasks.named('categoryVerificationClasses')
+        classpath = sourceSets.categoryVerification.runtimeClasspath
+        mainClass = 'abyssredemption.update.UpdateVerification'
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    }
+    tasks.named('check') { dependsOn verifyUpdates }
+}

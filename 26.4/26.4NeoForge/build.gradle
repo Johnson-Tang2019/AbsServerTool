@@ -1,0 +1,74 @@
+plugins { id 'net.neoforged.moddev' version '2.0.150' }
+
+sourceSets {
+    socialRegression {
+        java.srcDir rootProject.file('src/regression/java')
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    piglinRegression {
+        java.srcDir rootProject.file('src/regression/java')
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+neoForge {
+    version = rootProject.neo_version
+    mods {
+        absservertool_social_regression { sourceSet sourceSets.socialRegression }
+        absservertool { sourceSet sourceSets.main }
+        absservertool_piglin_regression { sourceSet sourceSets.piglinRegression }
+    }
+    runs {
+        socialRegression {
+            server()
+            programArgument '--nogui'
+            sourceSet=sourceSets.socialRegression
+            gameDirectory=file('run/social-regression')
+            loadedMods=[mods.absservertool,mods.absservertool_social_regression]
+        }
+        server { server(); programArgument '--nogui'; loadedMods = [mods.absservertool] }
+        piglinRegression {
+            server()
+            programArgument '--nogui'
+            sourceSet = sourceSets.piglinRegression
+            gameDirectory = file('run/piglin-regression')
+            loadedMods = [mods.absservertool, mods.absservertool_piglin_regression]
+        }
+    }
+}
+
+tasks.register('prepareSocialRegression', Copy) {
+    from rootProject.file('26.4Fabric/src/piglinRegression/server')
+    into 'run/social-regression'
+    filter { line -> line.replace('server-port=25572','server-port=25575').replace('piglin-regression-world','social-regression-world') }
+}
+tasks.named('runSocialRegression') {
+    dependsOn 'prepareSocialRegression'
+    doLast {
+        def log=file('run/social-regression/logs/latest.log')
+        if(!log.exists() || !log.text.contains('SOCIAL_RUNTIME_REGRESSION_PASSED:')) throw new GradleException('NeoForge social runtime acceptance did not pass')
+    }
+}
+
+tasks.register('preparePiglinRegression', Copy) {
+    from rootProject.file('26.4Fabric/src/piglinRegression/server')
+    into 'run/piglin-regression'
+    filter { line -> line == 'server-port=25572' ? 'server-port=25573' : line }
+}
+tasks.named('runPiglinRegression') {
+    dependsOn 'preparePiglinRegression'
+    doLast {
+        def log = file('run/piglin-regression/logs/latest.log')
+        if (!log.exists() || !log.text.contains('PIGLIN_REGRESSION_PASSED:')) throw new GradleException('NeoForge piglin regression did not pass')
+    }
+}
+
+sourceSets.main.java.exclude 'abyssredemption/network/AbsServerNetworking.java'
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'neo_version', rootProject.neo_version
+    filesMatching('META-INF/neoforge.mods.toml') { expand version: project.version, neo_version: rootProject.neo_version }
+}
