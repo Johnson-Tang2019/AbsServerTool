@@ -32,17 +32,20 @@ jobs:
         with:
           java-version: "25"
           distribution: temurin
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.5.1"
-
       - name: Validate release configuration
         id: release
         shell: bash
         run: |
           set -euo pipefail
-          mod_version="$(sed -n 's/^mod_version=//p' gradle.properties)"
-          minecraft_version="$(sed -n 's/^minecraft_version=//p' gradle.properties)"
+          build_dir="."
+          gradle_version="9.5.1"
+          gradle_args=""
+          if [[ -f "26.4/gradle.properties" ]] && [[ "${RELEASE_TAG}" == "v$(sed -n 's/^mod_version=//p' 26.4/gradle.properties)" ]]; then
+            build_dir="26.4"
+            gradle_version="9.8.0"
+          fi
+          mod_version="$(sed -n 's/^mod_version=//p' "${build_dir}/gradle.properties")"
+          minecraft_version="$(sed -n 's/^minecraft_version=//p' "${build_dir}/gradle.properties")"
           expected_tag="v${mod_version}"
 
           if [[ "${RELEASE_TAG}" != "${expected_tag}" ]]; then
@@ -55,6 +58,9 @@ jobs:
           fi
 
           echo "mod_version=${mod_version}" >> "$GITHUB_OUTPUT"
+          echo "build_dir=${build_dir}" >> "$GITHUB_OUTPUT"
+          echo "gradle_version=${gradle_version}" >> "$GITHUB_OUTPUT"
+          echo "changelog=${build_dir}/CHANGELOG.md" >> "$GITHUB_OUTPUT"
           if [[ "${mod_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
             echo "version_type=beta" >> "$GITHUB_OUTPUT"
           else
@@ -62,22 +68,35 @@ jobs:
           fi
           echo "minecraft_version=${minecraft_version}" >> "$GITHUB_OUTPUT"
           echo "platform_version=${mod_version}+${minecraft_version}" >> "$GITHUB_OUTPUT"
-          if [[ -d "${minecraft_version}Fabric" && -d "${minecraft_version}NeoForge" ]]; then
-            echo "fabric_artifact=${minecraft_version}Fabric/build/libs/absservertool-fabric-${mod_version}+${minecraft_version}.jar" >> "$GITHUB_OUTPUT"
-            echo "neoforge_artifact=${minecraft_version}NeoForge/build/libs/absservertool-neoforge-${mod_version}+${minecraft_version}.jar" >> "$GITHUB_OUTPUT"
-            echo "has_neoforge=true" >> "$GITHUB_OUTPUT"
+          if [[ -d "${build_dir}/${minecraft_version}Fabric" && -d "${build_dir}/${minecraft_version}NeoForge" ]]; then
+            echo "fabric_artifact=${build_dir}/${minecraft_version}Fabric/build/libs/absservertool-fabric-${mod_version}+${minecraft_version}.jar" >> "$GITHUB_OUTPUT"
+            if [[ "${build_dir}" == "26.4" && -z "$(sed -n 's/^neo_version=//p' "${build_dir}/gradle.properties")" ]]; then
+              echo "neoforge_artifact=" >> "$GITHUB_OUTPUT"
+              echo "has_neoforge=false" >> "$GITHUB_OUTPUT"
+              gradle_args="-PfabricOnly"
+            else
+              echo "neoforge_artifact=${build_dir}/${minecraft_version}NeoForge/build/libs/absservertool-neoforge-${mod_version}+${minecraft_version}.jar" >> "$GITHUB_OUTPUT"
+              echo "has_neoforge=true" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "fabric_artifact=build/libs/absservertool-${mod_version}.jar" >> "$GITHUB_OUTPUT"
             echo "neoforge_artifact=" >> "$GITHUB_OUTPUT"
             echo "has_neoforge=false" >> "$GITHUB_OUTPUT"
           fi
+          echo "gradle_args=${gradle_args}" >> "$GITHUB_OUTPUT"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.release.outputs.gradle_version }}
 
       - name: Build release JAR
-        run: gradle clean build --no-daemon
+        working-directory: ${{ steps.release.outputs.build_dir }}
+        run: gradle ${{ steps.release.outputs.gradle_args }} clean build --no-daemon
 
       - name: Verify profiler crash regression
         timeout-minutes: 10
-        run: gradle :fabric:runProfilerRegression --no-daemon
+        working-directory: ${{ steps.release.outputs.build_dir }}
+        run: gradle ${{ steps.release.outputs.gradle_args }} :fabric:runProfilerRegression --no-daemon
 
       - name: Verify release JAR
         # These tests must pass before any public platform upload.
@@ -91,11 +110,34 @@ jobs:
 
       - name: Verify Fabric piglin barter regression without Carpet
         timeout-minutes: 10
-        run: gradle :fabric:runPiglinRegression --no-daemon
+        working-directory: ${{ steps.release.outputs.build_dir }}
+        run: gradle ${{ steps.release.outputs.gradle_args }} :fabric:runPiglinRegression --no-daemon
 
       - name: Verify NeoForge piglin barter regression without Carpet
+        if: steps.release.outputs.has_neoforge == 'true'
         timeout-minutes: 10
+        working-directory: ${{ steps.release.outputs.build_dir }}
         run: gradle :neoforge:runPiglinRegression --no-daemon
+
+      - name: Verify offline social leaderboard integration
+        if: steps.release.outputs.build_dir == '26.4'
+        timeout-minutes: 10
+        working-directory: ${{ steps.release.outputs.build_dir }}
+        run: gradle ${{ steps.release.outputs.gradle_args }} :fabric:runSocialServerRegression --no-daemon
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Ab's Server Tool ${{ steps.release.outputs.mod_version }} - Minecraft ${{ steps.release.outputs.minecraft_version }}
+          body_path: ${{ steps.release.outputs.changelog }}
+          files: |
+            ${{ steps.release.outputs.fabric_artifact }}
+            ${{ steps.release.outputs.neoforge_artifact }}
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ steps.release.outputs.version_type == 'beta' }}
+          fail_on_unmatched_files: true
 
       - name: Publish Fabric to Modrinth and CurseForge
         uses: Kir-Antipov/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3.1
@@ -108,7 +150,7 @@ jobs:
           name: Ab's Server Tool ${{ steps.release.outputs.mod_version }} (Fabric)
           version: ${{ steps.release.outputs.platform_version }}-fabric
           version-type: ${{ steps.release.outputs.version_type }}
-          changelog-file: CHANGELOG.md
+          changelog-file: ${{ steps.release.outputs.changelog }}
           loaders: fabric
           game-versions: ${{ steps.release.outputs.minecraft_version }}
           game-version-filter: none
@@ -128,23 +170,10 @@ jobs:
           name: Ab's Server Tool ${{ steps.release.outputs.mod_version }} (NeoForge)
           version: ${{ steps.release.outputs.platform_version }}-neoforge
           version-type: ${{ steps.release.outputs.version_type }}
-          changelog-file: CHANGELOG.md
+          changelog-file: ${{ steps.release.outputs.changelog }}
           loaders: neoforge
           game-versions: ${{ steps.release.outputs.minecraft_version }}
           game-version-filter: none
           java: Java 25
           retry-attempts: 2
           fail-mode: fail
-
-      - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          name: Ab's Server Tool ${{ steps.release.outputs.mod_version }} - Minecraft ${{ steps.release.outputs.minecraft_version }}
-          files: |
-            ${{ steps.release.outputs.fabric_artifact }}
-            ${{ steps.release.outputs.neoforge_artifact }}
-          generate_release_notes: true
-          draft: false
-          prerelease: ${{ steps.release.outputs.version_type == 'beta' }}
-          fail_on_unmatched_files: true
