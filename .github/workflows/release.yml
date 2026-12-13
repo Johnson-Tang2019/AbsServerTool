@@ -85,6 +85,25 @@ jobs:
           fi
           echo "gradle_args=${gradle_args}" >> "$GITHUB_OUTPUT"
 
+      - name: Inspect Modrinth publication target
+        if: steps.release.outputs.build_dir == '26.4'
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          request = urllib.request.Request(
+              'https://api.modrinth.com/v2/project/' + os.environ['MODRINTH_PROJECT_ID'],
+              headers={'Authorization': os.environ['MODRINTH_TOKEN'], 'User-Agent': 'AbsServerTool-release'})
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  project = json.load(response)
+              print(json.dumps({key: project.get(key) for key in
+                  ['id', 'slug', 'title', 'status', 'requested_status', 'approved']}))
+          except urllib.error.HTTPError as error:
+              print('Modrinth project lookup returned HTTP', error.code)
+          PY
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ steps.release.outputs.gradle_version }}

@@ -58,4 +58,4 @@ It is separate from `runSocialRegression`, which requires two real modded client
 Client UI/protocol interoperability, live QQ delivery and NeoForge runtime have
 not been accepted as part of these server-only checks.
 
-The Fabric binary is `absservertool-fabric-0.4.0-beta.2+26.4.jar`.
+The Fabric binary is `absservertool-fabric-0.4.0-beta.3+26.4.jar`.

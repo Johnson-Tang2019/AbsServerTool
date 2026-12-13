@@ -86,7 +86,7 @@ public final class AbsServerNetworking {
         int capabilities = ProtocolConstants.ALL_CAPABILITIES | (config.waypoints().enabled() ? ProtocolConstants.CAP_SHARED_WAYPOINTS : 0)
                 | (config.performanceProfiler().enabled() ? ProtocolConstants.CAP_PERFORMANCE_PROFILER : 0)
                 | (abyssredemption.social.SocialRuntime.available(context.server()) && ServerPlayNetworking.canSend(context.player(),abyssredemption.social.network.SocialPayloads.Response.TYPE) ? ProtocolConstants.CAP_SOCIAL_LEADERBOARDS : 0);
-        context.responseSender().sendPacket(new HelloResponsePayload(ProtocolConstants.PROTOCOL_VERSION, "0.4.0-beta.2", capabilities,
+        context.responseSender().sendPacket(new HelloResponsePayload(ProtocolConstants.PROTOCOL_VERSION, "0.4.0-beta.3", capabilities,
                 config.leaderboard().pageSize(), today.dateKey(), config.snapshot().timezone(), today.partial()));
         ProtocolJoinLogger.onSuccessfulHello(context.player());
         SharedWaypointNetworkingFabric.sendInitial(context.player());
