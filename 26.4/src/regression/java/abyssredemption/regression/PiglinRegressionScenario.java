@@ -49,7 +49,12 @@ public final class PiglinRegressionScenario {
             var level=server.overworld();
             level.getEntitiesOfClass(Piglin.class,new net.minecraft.world.phys.AABB(0,78,0,16,85,12)).forEach(Piglin::discard);
             level.getEntitiesOfClass(ItemEntity.class,new net.minecraft.world.phys.AABB(0,78,0,16,85,12)).forEach(ItemEntity::discard);
-            for (int x=0;x<15;x++) for(int z=0;z<10;z++) level.setBlock(new BlockPos(x,79,z),Blocks.STONE.defaultBlockState(),3);
+            // A new world may generate terrain above the old floor-only fixture.
+            // Clear the interior and enclose it so terrain, fluids and falling loot cannot interfere.
+            for (int x=0;x<=15;x++) for(int z=0;z<=11;z++) for(int y=79;y<=85;y++) {
+                boolean boundary=x==0 || x==15 || z==0 || z==11 || y==79 || y==85;
+                level.setBlock(new BlockPos(x,y,z),(boundary?Blocks.STONE:Blocks.AIR).defaultBlockState(),3);
+            }
             for (int i=0;i<3;i++) stacked.add(spawn(server,4.5,4.5,i!=0));
             isolated=spawn(server,12.5,4.5,true);
             require(!PiglinOptimization.active(stacked.getFirst()),"Must start disabled");
@@ -82,6 +87,7 @@ public final class PiglinRegressionScenario {
             }
             if (ticks>60) {
                 var piglin=stacked.getFirst();
+                require(piglin.isAlive(),"Fixture piglin died before completing the barter cycle");
                 admired |= piglin.getOffhandItem().is(Items.GOLD_INGOT);
                 // Observe the emission, not its later location after random throw/fall motion.
                 if (admired && gold.isRemoved() && piglin.getOffhandItem().isEmpty() && !observedBarterLoot) {
