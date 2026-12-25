@@ -1,0 +1,117 @@
+plugins { id 'net.fabricmc.fabric-loom' }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_version}"
+}
+
+sourceSets {
+    socialRegression {
+        java.srcDir rootProject.file('src/regression/java')
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    profilerRegression {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    piglinRegression {
+        java.srcDir rootProject.file('src/regression/java')
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+loom {
+    serverOnlyMinecraftJar()
+    mods {
+        absservertool_social_regression { sourceSet sourceSets.socialRegression }
+        absservertool { sourceSet sourceSets.main }
+        absservertool_profiler_regression { sourceSet sourceSets.profilerRegression }
+        absservertool_piglin_regression { sourceSet sourceSets.piglinRegression }
+    }
+    runs {
+        socialRegression {
+            server()
+            source sourceSets.socialRegression
+            runDir 'run/social-regression'
+        }
+        socialServerRegression {
+            server()
+            source sourceSets.socialRegression
+            runDir 'run/social-server-regression'
+            vmArg '-Dabsservertool.socialServerRegression=true'
+        }
+        server { server(); runDir 'run' }
+        profilerRegression {
+            server()
+            source sourceSets.profilerRegression
+            runDir 'run/profiler-regression'
+        }
+        piglinRegression {
+            server()
+            source sourceSets.piglinRegression
+            runDir 'run/piglin-regression'
+        }
+    }
+}
+
+tasks.register('prepareSocialRegression', Copy) {
+    from 'src/piglinRegression/server'
+    into 'run/social-regression'
+    filter { line -> line.replace('server-port=25572','server-port=25574').replace('piglin-regression-world','social-regression-world') }
+}
+tasks.named('runSocialRegression') {
+    dependsOn 'prepareSocialRegression'
+    doLast {
+        def log=file('run/social-regression/logs/latest.log')
+        if(!log.exists() || !log.text.contains('SOCIAL_RUNTIME_REGRESSION_PASSED:')) throw new GradleException('Social runtime acceptance did not pass')
+    }
+}
+
+tasks.register('prepareSocialServerRegression', Copy) {
+    from 'src/piglinRegression/server'
+    into 'run/social-server-regression'
+    filter { line -> line.replace('server-port=25572','server-port=25576').replace('piglin-regression-world','social-server-regression-world') }
+}
+
+tasks.named('runSocialServerRegression') {
+    dependsOn 'prepareSocialServerRegression'
+    doLast {
+        def log = file('run/social-server-regression/logs/latest.log')
+        if (!log.exists() || !log.text.contains('SOCIAL_SERVER_REGRESSION_PASSED:')) throw new GradleException('Social server regression did not pass')
+    }
+}
+
+tasks.register('preparePiglinRegression', Copy) {
+    from 'src/piglinRegression/server'
+    into 'run/piglin-regression'
+}
+tasks.named('runPiglinRegression') {
+    dependsOn 'preparePiglinRegression'
+    doLast {
+        def log = file('run/piglin-regression/logs/latest.log')
+        if (!log.exists() || !log.text.contains('PIGLIN_REGRESSION_PASSED:')) throw new GradleException('Piglin regression did not pass')
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+}
+
+tasks.register('prepareProfilerRegression', Copy) {
+    from 'src/profilerRegression/server'
+    into 'run/profiler-regression'
+}
+
+tasks.named('runProfilerRegression') {
+    dependsOn 'prepareProfilerRegression'
+    doLast {
+        def log = file('run/profiler-regression/logs/latest.log')
+        if (!log.exists() || !log.text.contains('PROFILER_REGRESSION_PASSED:')) {
+            throw new GradleException('Profiler runtime regression did not pass; inspect the test server log.')
+        }
+    }
+}

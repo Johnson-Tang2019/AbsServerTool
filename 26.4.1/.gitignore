@@ -1,0 +1,3 @@
+# Configuration Java sources must remain tracked despite the root runtime rule.
+!src/main/java/abyssredemption/config/
+!src/main/java/abyssredemption/config/*.java

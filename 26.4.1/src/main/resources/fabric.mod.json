@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "absservertool",
+  "version": "${version}",
+  "name": "AbsServerTool",
+  "description": "Server-side statistics and leaderboard tools.",
+  "environment": "server",
+  "entrypoints": { "main": ["abyssredemption.fabric.AbsServerToolFabric"] },
+  "mixins": ["absservertool.performance.mixins.json", "absservertool.optimization.mixins.json", "absservertool.player.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.4.1",
+    "fabric-api": ">=0.170.1"
+  }
+}
