@@ -168,6 +168,7 @@ jobs:
           fail_on_unmatched_files: true
 
       - name: Publish Fabric to Modrinth and CurseForge
+        id: publish_fabric
         uses: Kir-Antipov/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3.1
         with:
           modrinth-id: ${{ env.MODRINTH_PROJECT_ID }}
@@ -187,6 +188,7 @@ jobs:
           fail-mode: fail
 
       - name: Publish NeoForge to Modrinth and CurseForge
+        id: publish_neoforge
         if: steps.release.outputs.has_neoforge == 'true'
         uses: Kir-Antipov/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3.1
         with:
@@ -205,3 +207,13 @@ jobs:
           java: Java 25
           retry-attempts: 2
           fail-mode: fail
+
+      - name: Record platform version links
+        if: always() && steps.publish_fabric.outcome == 'success'
+        env:
+          FABRIC_MODRINTH: ${{ steps.publish_fabric.outputs.modrinth-url }}
+          FABRIC_CURSEFORGE: ${{ steps.publish_fabric.outputs.curseforge-url }}
+          NEOFORGE_MODRINTH: ${{ steps.publish_neoforge.outputs.modrinth-url }}
+          NEOFORGE_CURSEFORGE: ${{ steps.publish_neoforge.outputs.curseforge-url }}
+        run: |
+          printf '%s\n' "$FABRIC_MODRINTH" "$FABRIC_CURSEFORGE" "$NEOFORGE_MODRINTH" "$NEOFORGE_CURSEFORGE" | tee -a "$GITHUB_STEP_SUMMARY"
