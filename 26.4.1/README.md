@@ -18,11 +18,12 @@ The protocol remains version 2. The 26.4 observation fingerprint
 is retained so a patch upgrade preserves compatible leaderboard history. The
 registry digest continues to detect changes in the tracked blocks and items.
 
-NeoForge source is staged in `26.4.1NeoForge`. Its dependency version is deliberately
-unset pending verification of an officially published 26.4.1 artifact. Once a real
-artifact is available, pass `-Pneo_version=<published-version>` to include and
-build the NeoForge module. NeoForge compilation and runtime acceptance remain
-pending, and the staged source is not a verified NeoForge release.
+The dual-loader build uses NeoForge 26.4.1.5-beta. Run the following from this directory.
+
+```powershell
+.\gradlew.bat build
+.\gradlew.bat :neoforge:runPiglinRegression :neoforge:runSocialServerRegression
+```
 
 The permission checks use `CommandPermissionLevels`, introduced by the 26.4 command
 refactor. Piglin regression commands run through the real server command entry
@@ -32,7 +33,7 @@ All command parameters use the 26.4.1 serializable argument implementations in
 `net.minecraft.commands.arguments`. The Fabric build uses Loom's dedicated-server
 Minecraft JAR configuration.
 
-Artifacts are written under `26.4.1Fabric/build/libs` and, after NeoForge is enabled,
+Artifacts are written under `26.4.1Fabric/build/libs` and
 `26.4.1NeoForge/build/libs`.
 
 The previous 26.2, 26.3 and 26.4 projects remain unchanged. This directory has its own

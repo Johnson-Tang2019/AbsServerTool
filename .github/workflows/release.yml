@@ -40,10 +40,13 @@ jobs:
           build_dir="."
           gradle_version="9.5.1"
           gradle_args=""
-          if [[ -f "26.4/gradle.properties" ]] && [[ "${RELEASE_TAG}" == "v$(sed -n 's/^mod_version=//p' 26.4/gradle.properties)" ]]; then
-            build_dir="26.4"
-            gradle_version="9.8.0"
-          fi
+          for project in 26.4.1 26.4; do
+            if [[ -f "${project}/gradle.properties" && "${RELEASE_TAG}" == "v$(sed -n 's/^mod_version=//p' "${project}/gradle.properties")" ]]; then
+              build_dir="${project}"
+              gradle_version="9.8.0"
+              break
+            fi
+          done
           mod_version="$(sed -n 's/^mod_version=//p' "${build_dir}/gradle.properties")"
           minecraft_version="$(sed -n 's/^minecraft_version=//p' "${build_dir}/gradle.properties")"
           expected_tag="v${mod_version}"
@@ -70,7 +73,7 @@ jobs:
           echo "platform_version=${mod_version}+${minecraft_version}" >> "$GITHUB_OUTPUT"
           if [[ -d "${build_dir}/${minecraft_version}Fabric" && -d "${build_dir}/${minecraft_version}NeoForge" ]]; then
             echo "fabric_artifact=${build_dir}/${minecraft_version}Fabric/build/libs/absservertool-fabric-${mod_version}+${minecraft_version}.jar" >> "$GITHUB_OUTPUT"
-            if [[ "${build_dir}" == "26.4" && -z "$(sed -n 's/^neo_version=//p' "${build_dir}/gradle.properties")" ]]; then
+            if [[ "${build_dir}" != "." && -z "$(sed -n 's/^neo_version=//p' "${build_dir}/gradle.properties")" ]]; then
               echo "neoforge_artifact=" >> "$GITHUB_OUTPUT"
               echo "has_neoforge=false" >> "$GITHUB_OUTPUT"
               gradle_args="-PfabricOnly"
@@ -86,7 +89,7 @@ jobs:
           echo "gradle_args=${gradle_args}" >> "$GITHUB_OUTPUT"
 
       - name: Inspect Modrinth publication target
-        if: steps.release.outputs.build_dir == '26.4'
+        if: steps.release.outputs.build_dir != '.'
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: |
@@ -139,10 +142,16 @@ jobs:
         run: gradle :neoforge:runPiglinRegression --no-daemon
 
       - name: Verify offline social leaderboard integration
-        if: steps.release.outputs.build_dir == '26.4'
+        if: steps.release.outputs.build_dir != '.'
         timeout-minutes: 10
         working-directory: ${{ steps.release.outputs.build_dir }}
         run: gradle ${{ steps.release.outputs.gradle_args }} :fabric:runSocialServerRegression --no-daemon
+
+      - name: Verify NeoForge offline social leaderboard integration
+        if: steps.release.outputs.build_dir == '26.4.1' && steps.release.outputs.has_neoforge == 'true'
+        timeout-minutes: 10
+        working-directory: ${{ steps.release.outputs.build_dir }}
+        run: gradle :neoforge:runSocialServerRegression --no-daemon
 
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2

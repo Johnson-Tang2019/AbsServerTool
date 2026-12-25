@@ -28,6 +28,14 @@ neoForge {
             gameDirectory=file('run/social-regression')
             loadedMods=[mods.absservertool,mods.absservertool_social_regression]
         }
+        socialServerRegression {
+            server()
+            programArgument '--nogui'
+            systemProperty 'absservertool.socialServerRegression', 'true'
+            sourceSet=sourceSets.socialRegression
+            gameDirectory=file('run/social-server-regression')
+            loadedMods=[mods.absservertool,mods.absservertool_social_regression]
+        }
         server { server(); programArgument '--nogui'; loadedMods = [mods.absservertool] }
         piglinRegression {
             server()
@@ -49,6 +57,19 @@ tasks.named('runSocialRegression') {
     doLast {
         def log=file('run/social-regression/logs/latest.log')
         if(!log.exists() || !log.text.contains('SOCIAL_RUNTIME_REGRESSION_PASSED:')) throw new GradleException('NeoForge social runtime acceptance did not pass')
+    }
+}
+
+tasks.register('prepareSocialServerRegression', Copy) {
+    from rootProject.file('26.4.1Fabric/src/piglinRegression/server')
+    into 'run/social-server-regression'
+    filter { line -> line.replace('server-port=25572','server-port=25577').replace('piglin-regression-world','social-server-regression-world') }
+}
+tasks.named('runSocialServerRegression') {
+    dependsOn 'prepareSocialServerRegression'
+    doLast {
+        def log=file('run/social-server-regression/logs/latest.log')
+        if(!log.exists() || !log.text.contains('SOCIAL_SERVER_REGRESSION_PASSED:')) throw new GradleException('NeoForge social runtime acceptance did not pass')
     }
 }
 
